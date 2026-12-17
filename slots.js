@@ -29,6 +29,11 @@ module.exports = (db) => {
     const filter = req.query.doctorId ? { doctorId: String(req.query.doctorId) } : {};
     res.json(await slots.find(filter).sort({ date: 1, startTime: 1 }).toArray());
   });
+    router.get("/mine", operator, async (req, res) => {
+    const doctor = await myDoctor(req);
+    if (!doctor) return res.status(403).json({ message: "Your doctor profile is not verified yet" });
+    res.json(await slots.find({ doctorId: String(doctor._id) }).sort({ date: 1, startTime: 1 }).toArray());
+  });
 
   router.post("/", operator, async (req, res) => {
     const doctor = await myDoctor(req);
