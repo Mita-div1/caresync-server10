@@ -14,6 +14,7 @@ const db = client.db("caresync");
 app.use("/api/auth", require("./auth")(db));
 app.use("/api/slots", require("./slots")(db));
 app.use("/api/appointments", require("./appointments")(db));
+app.use("/api/ai", require("./ai")(db));
 const escapeRegex = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 app.get("/", (req, res) => {
