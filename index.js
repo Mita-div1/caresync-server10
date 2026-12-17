@@ -12,14 +12,49 @@ app.use(express.json());
 const client = new MongoClient(process.env.MONGODB_URI);
 const db = client.db("caresync");
 
+const escapeRegex = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 app.get("/", (req, res) => {
   res.send("CareSync server is running");
+});
+
+app.get("/api/doctors", async (req, res) => {
+  try {
+    const { department, city, minFee, maxFee, sort } = req.query;
+    const page = Math.max(parseInt(req.query.page) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(req.query.limit) || 6, 1), 50);
+
+    const filter = { verified: true };
+    if (department) filter.department = { $regex: escapeRegex(department), $options: "i" };
+    if (city) filter.city = { $regex: escapeRegex(city), $options: "i" };
+    if (minFee || maxFee) {
+      filter.fee = {};
+      if (minFee) filter.fee.$gte = Number(minFee);
+      if (maxFee) filter.fee.$lte = Number(maxFee);
+    }
+
+    const sorts = { fee_asc: { fee: 1 }, fee_desc: { fee: -1 }, rating: { rating: -1 } };
+
+    const doctors = await db
+      .collection("doctors")
+      .find(filter)
+      .sort({ ...(sorts[sort] || sorts.rating), _id: 1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .toArray();
+
+    const total = await db.collection("doctors").countDocuments(filter);
+
+    res.json({ doctors, total, page, totalPages: Math.ceil(total / limit) });
+  } catch (error) {
+    console.error(error.message);
+    res.status(500).json({ message: "Could not load doctors" });
+  }
 });
 
 async function start() {
   try {
     await client.connect();
-    await db.command({ ping: 1 });
     console.log("MongoDB connected");
     app.listen(port, () => console.log(`Server running on port ${port}`));
   } catch (error) {
