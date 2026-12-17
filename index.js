@@ -13,7 +13,7 @@ const client = new MongoClient(process.env.MONGODB_URI);
 const db = client.db("caresync");
 app.use("/api/auth", require("./auth")(db));
 app.use("/api/slots", require("./slots")(db));
-
+app.use("/api/appointments", require("./appointments")(db));
 const escapeRegex = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 app.get("/", (req, res) => {
