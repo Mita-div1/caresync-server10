@@ -67,6 +67,7 @@ module.exports = (db) => {
       const ok = user && (await bcrypt.compare(String(req.body.password || ""), user.password));
       if (!ok) return res.status(401).json({ message: "Wrong email or password" });
             if (user.suspended) return res.status(403).json({ message: "Your account is suspended" });
+            
 
 
       sendUser(res, user);
