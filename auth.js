@@ -40,7 +40,19 @@ module.exports = (db) => {
         image: image ? String(image) : "",
         createdAt: new Date(),
       };
-      const result = await users.insertOne(user);
+           const result = await users.insertOne(user);
+      if (user.role === "operator") {
+        await db.collection("doctors").insertOne({
+          userId: String(result.insertedId),
+          name: user.name,
+          department: "General Medicine",
+          city: "",
+          fee: 0,
+          rating: 0,
+          verified: false,
+          createdAt: new Date(),
+        });
+      }
       sendUser(res, { ...user, _id: result.insertedId });
     } catch (error) {
       console.error(error.message);
@@ -54,6 +66,9 @@ module.exports = (db) => {
       const user = await users.findOne({ email });
       const ok = user && (await bcrypt.compare(String(req.body.password || ""), user.password));
       if (!ok) return res.status(401).json({ message: "Wrong email or password" });
+            if (user.suspended) return res.status(403).json({ message: "Your account is suspended" });
+
+
       sendUser(res, user);
     } catch (error) {
       console.error(error.message);

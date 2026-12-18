@@ -17,6 +17,8 @@ app.use("/api/appointments", require("./appointments")(db));
 app.use("/api/ai", require("./ai")(db));
 app.use("/api/analytics", require("./analytics")(db));
 app.use("/api/contact", require("./contact")(db));
+app.use("/api/admin", require("./admin")(db));
+
 
 
 const escapeRegex = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
