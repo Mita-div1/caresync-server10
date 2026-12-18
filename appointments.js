@@ -61,5 +61,66 @@ module.exports = (db) => {
     res.json({ message: "Appointment cancelled" });
   });
 
+    const findMine = async (req) => {
+    if (!ObjectId.isValid(req.params.id)) return null;
+    const doctor = await db.collection("doctors").findOne({ userId: req.user.id });
+    if (!doctor) return null;
+    return appointments.findOne({ _id: new ObjectId(req.params.id), doctorId: String(doctor._id) });
+  };
+
+  router.patch("/:id/status", requireRole("operator"), async (req, res) => {
+    const appointment = await findMine(req);
+    if (!appointment) return res.status(404).json({ message: "Appointment not found" });
+
+    const steps = { Pending: "In-Progress", Confirmed: "In-Progress", "In-Progress": "Completed" };
+    if (steps[appointment.status] !== req.body.status) {
+      return res.status(400).json({ message: `Cannot move from ${appointment.status} to ${req.body.status}` });
+    }
+    const changes = { status: req.body.status };
+    if (req.body.status === "In-Progress") changes.attended = true;
+    await appointments.updateOne({ _id: appointment._id }, { $set: changes });
+    res.json({ message: "Status updated" });
+  });
+
+  router.put("/:id/prescription", requireRole("operator"), async (req, res) => {
+    const appointment = await findMine(req);
+    if (!appointment) return res.status(404).json({ message: "Appointment not found" });
+    if (!["In-Progress", "Completed"].includes(appointment.status)) {
+      return res.status(400).json({ message: "Start the consultation first" });
+    }
+    const prescription = String(req.body.prescription || "").trim().slice(0, 3000);
+    const notes = String(req.body.notes || "").trim().slice(0, 3000);
+    await appointments.updateOne({ _id: appointment._id }, { $set: { prescription, notes } });
+    res.json({ message: "Prescription saved" });
+  });
+
+  router.patch("/:id/rate", requireRole("patient"), async (req, res) => {
+    const rating = Number(req.body.rating);
+    if (!ObjectId.isValid(req.params.id) || !Number.isInteger(rating) || rating < 1 || rating > 5) {
+      return res.status(400).json({ message: "Give a rating from 1 to 5" });
+    }
+    const appointment = await appointments.findOne({
+      _id: new ObjectId(req.params.id),
+      patientId: req.user.id,
+      status: "Completed",
+    });
+    if (!appointment) return res.status(400).json({ message: "You can rate only completed appointments" });
+
+    await appointments.updateOne({ _id: appointment._id }, { $set: { rating } });
+
+    const [stats] = await appointments
+      .aggregate([
+        { $match: { doctorId: appointment.doctorId, rating: { $exists: true } } },
+        { $group: { _id: "$doctorId", average: { $avg: "$rating" } } },
+      ])
+      .toArray();
+    if (stats && ObjectId.isValid(appointment.doctorId)) {
+      await db
+        .collection("doctors")
+        .updateOne({ _id: new ObjectId(appointment.doctorId) }, { $set: { rating: Math.round(stats.average * 10) / 10 } });
+    }
+    res.json({ message: "Thank you for your rating" });
+  });
+
   return router;
 };
