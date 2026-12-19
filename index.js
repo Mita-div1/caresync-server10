@@ -62,14 +62,9 @@ app.get("/api/doctors", async (req, res) => {
   }
 });
 
-async function start() {
-  try {
-    await client.connect();
-    console.log("MongoDB connected");
-    app.listen(port, () => console.log(`Server running on port ${port}`));
-  } catch (error) {
-    console.error("MongoDB connection failed:", error.message);
-  }
-}
+app.listen(port, () => console.log(`Server running on port ${port}`));
 
-start();
+client
+  .connect()
+  .then(() => console.log("MongoDB connected"))
+  .catch((error) => console.error("MongoDB connection failed:", error.message));
